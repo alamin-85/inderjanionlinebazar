@@ -1,0 +1,1494 @@
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+    Image,
+  TextInput,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  StatusBar,
+  ActivityIndicator,
+  Modal,
+} from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useRouter, useFocusEffect } from "expo-router";
+import { getProducts, type Product } from "@/services/productService";
+import { authClient } from "@/lib/auth-client";
+import {
+  getAdminProfile,
+  type AdminProfile,
+} from "@/services/adminService";
+
+type Tab =
+  | "Home"
+  | "All Products"
+  | "Categories"
+  | "Wishlist"
+  | "Cart"
+  | "Account";
+
+
+const categories = [
+  { name: "Grocery", bn: "মুদিপণ্য", icon: "🛒" },
+  { name: "Fashion", bn: "পোশাক", icon: "👕" },
+  { name: "Electronics", bn: "ইলেকট্রনিক্স", icon: "📱" },
+  { name: "Beauty", bn: "রূপচর্চা", icon: "💄" },
+  { name: "Home", bn: "ঘর ও আসবাব", icon: "🏠" },
+  { name: "Baby & Kids", bn: "শিশু পণ্য", icon: "🧸" },
+  { name: "Stationery", bn: "শিক্ষা সামগ্রী", icon: "📚" },
+  { name: "Cleaning", bn: "পরিচ্ছন্নতা", icon: "🧹" },
+];
+
+const CART_STORAGE_KEY = "@inderjani_cart";
+const WISHLIST_STORAGE_KEY = "@inderjani_wishlist";
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const [adminProfile, setAdminProfile] =
+  useState<AdminProfile | null>(null);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("Home");
+  const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+const [cart, setCart] = useState<Record<string, number>>({});
+useFocusEffect(
+  useCallback(() => {
+    let active = true;
+
+    const refreshCart = async () => {
+      try {
+        const savedCart = await AsyncStorage.getItem("@inderjani_cart");
+
+        if (active && savedCart !== null) {
+          const parsedCart = JSON.parse(savedCart);
+
+          if (
+            parsedCart &&
+            typeof parsedCart === "object" &&
+            !Array.isArray(parsedCart)
+          ) {
+            setCart(parsedCart);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to refresh cart:", error);
+      }
+    };
+
+    refreshCart();
+
+    return () => {
+      active = false;
+    };
+  }, [])
+);
+const [wishlist, setWishlist] = useState<string[]>([]);
+const [isStorageReady, setIsStorageReady] = useState(false);
+const [products, setProducts] = useState<Product[]>([]);
+
+useEffect(() => {
+  let active = true;
+
+  async function loadProducts() {
+    try {
+      setProductsLoading(true);
+      setProductsError("");
+
+      const data = await getProducts();
+
+      if (active) {
+        setProducts(data);
+      }
+    } catch (error) {
+      console.error("Failed to load products:", error);
+
+      if (active) {
+        setProductsError(
+          error instanceof Error
+            ? error.message
+            : "পণ্য লোড করা যায়নি।"
+        );
+      }
+    } finally {
+      if (active) {
+        setProductsLoading(false);
+      }
+    }
+  }
+
+  loadProducts();
+
+  return () => {
+    active = false;
+  };
+}, []);
+
+const [productsLoading, setProductsLoading] = useState(true);
+const [productsError, setProductsError] = useState("");
+
+useFocusEffect(
+  useCallback(() => {
+    let active = true;
+
+    const checkAdminAccess = async () => {
+      try {
+        const profile = await getAdminProfile();
+
+        if (active) {
+          setAdminProfile(profile);
+        }
+      } catch {
+        if (active) {
+          setAdminProfile(null);
+        }
+      }
+    };
+
+    checkAdminAccess();
+
+    return () => {
+      active = false;
+    };
+  }, [])
+);
+
+// Load Cart and Wishlist from AsyncStorage
+useEffect(() => {
+  async function loadSavedData() {
+    try {
+      const [savedCart, savedWishlist] = await Promise.all([
+        AsyncStorage.getItem(CART_STORAGE_KEY),
+        AsyncStorage.getItem(WISHLIST_STORAGE_KEY),
+      ]);
+
+      if (savedCart) {
+        const parsedCart: unknown = JSON.parse(savedCart);
+
+        if (
+          parsedCart !== null &&
+          typeof parsedCart === "object" &&
+          !Array.isArray(parsedCart)
+        ) {
+          const validCart: Record<string, number> = {};
+
+          for (const [id, quantity] of Object.entries(parsedCart)) {
+           if (
+  typeof id === "string" &&
+  typeof quantity === "number" &&
+  Number.isInteger(quantity) &&
+  quantity > 0
+) {
+  validCart[id] = quantity;
+}
+          }
+
+          setCart(validCart);
+        }
+      }
+
+      if (savedWishlist) {
+        const parsedWishlist: unknown = JSON.parse(savedWishlist);
+
+        if (Array.isArray(parsedWishlist)) {
+         const validWishlist = parsedWishlist.filter(
+  (id): id is string => typeof id === "string"
+);
+
+          setWishlist([...new Set(validWishlist)]);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to load saved data:", error);
+    } finally {
+      setIsStorageReady(true);
+    }
+  }
+
+  loadSavedData();
+}, []);
+
+// Save Cart whenever it changes
+useEffect(() => {
+  if (!isStorageReady) return;
+
+  AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart)).catch(
+    (error) => {
+      console.error("Failed to save cart:", error);
+    }
+  );
+}, [cart, isStorageReady]);
+
+// Save Wishlist whenever it changes
+useEffect(() => {
+  if (!isStorageReady) return;
+
+  AsyncStorage.setItem(
+    WISHLIST_STORAGE_KEY,
+    JSON.stringify(wishlist)
+  ).catch((error) => {
+    console.error("Failed to save wishlist:", error);
+  });
+}, [wishlist, isStorageReady]);
+
+  const cartCount = Object.values(cart).reduce(
+    (total, quantity) => total + quantity,
+    0
+  );
+
+  const cartProducts = products.filter(
+    (product) => (cart[product.id] || 0) > 0
+  );
+
+  const cartTotal = cartProducts.reduce(
+    (total, product) => total + product.price * cart[product.id],
+    0
+  );
+
+  const visibleProducts = products.filter((product) => {
+    const matchesSearch =
+      product.name.toLowerCase().includes(search.toLowerCase()) ||
+      product.bn.includes(search);
+
+    const matchesCategory =
+      activeCategory === "All" || product.category === activeCategory;
+
+    const matchesWishlist =
+      activeTab !== "Wishlist" || wishlist.includes(product.id);
+
+    return matchesSearch && matchesCategory && matchesWishlist;
+  });
+
+  function addToCart(id: string) {
+    setCart((previous) => ({
+      ...previous,
+      [id]: (previous[id] || 0) + 1,
+    }));
+  }
+
+  function orderNow(product: Product) {
+  router.push({
+    pathname: "/checkout",
+    params: {
+      cartData: JSON.stringify({
+        [product.id]: 1,
+      }),
+    },
+  });
+}
+
+  function decreaseQuantity(id: string) {
+    setCart((previous) => {
+      const next = { ...previous };
+      const currentQuantity = next[id] || 0;
+
+      if (currentQuantity <= 1) {
+        delete next[id];
+      } else {
+        next[id] = currentQuantity - 1;
+      }
+
+      return next;
+    });
+  }
+
+  function toggleWishlist(id: string) {
+    setWishlist((previous) =>
+      previous.includes(id)
+        ? previous.filter((item) => item !== id)
+        : [...previous, id]
+    );
+  }
+
+  function openCategory(category: string) {
+    setActiveCategory(category);
+    setSearch("");
+    setActiveTab("Categories");
+  }
+
+  function openProduct(product: Product) {
+  router.push({
+    pathname: "/product/[id]",
+    params: { id: product.id },
+  });
+}
+
+function renderProductStatus() {
+  if (productsLoading) {
+    return (
+      <View style={styles.statusBox}>
+        <ActivityIndicator size="large" color="#087F5B" />
+        <Text style={styles.statusTitle}>
+          Loading products...
+        </Text>
+        <Text style={styles.statusBn}>
+          পণ্য লোড হচ্ছে, একটু অপেক্ষা করুন...
+        </Text>
+      </View>
+    );
+  }
+
+  if (productsError) {
+    return (
+      <View style={styles.statusBox}>
+        <Text style={styles.statusTitle}>
+          Products could not be loaded
+        </Text>
+        <Text style={styles.statusBn}>
+          পণ্য লোড করা যায়নি। Backend ও Wi-Fi সংযোগ পরীক্ষা করুন।
+        </Text>
+        <Pressable
+          onPress={async () => {
+            try {
+              setProductsLoading(true);
+              setProductsError("");
+              const data = await getProducts();
+              setProducts(data);
+            } catch (error) {
+              setProductsError(
+                error instanceof Error
+                  ? error.message
+                  : "পণ্য লোড করা যায়নি।"
+              );
+            } finally {
+              setProductsLoading(false);
+            }
+          }}
+          style={styles.primaryButton}
+        >
+          <Text style={styles.primaryButtonText}>
+            Try Again | আবার চেষ্টা করুন
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (products.length === 0) {
+    return (
+      <View style={styles.statusBox}>
+        <Text style={styles.statusTitle}>
+          No products available
+        </Text>
+        <Text style={styles.statusBn}>
+          বর্তমানে কোনো পণ্য পাওয়া যায়নি।
+        </Text>
+      </View>
+    );
+  }
+
+  return null;
+}
+
+  
+function renderProduct(product: Product) {
+  const quantity = cart[product.id] || 0;
+  const isFavorite = wishlist.includes(product.id);
+
+  return (
+    <View key={product.id} style={styles.productCard}>
+      <Pressable onPress={() => openProduct(product)}>
+        <View style={styles.productImage}>
+  {product.image ? (
+    <Image
+      source={{ uri: product.image }}
+      style={styles.productImageContent}
+      resizeMode="contain"
+    />
+  ) : (
+    <Text style={styles.productEmoji}>
+      {product.emoji || "🛍️"}
+    </Text>
+  )}
+</View>
+
+        <View style={styles.productInfo}>
+          <Text style={styles.productName}>{product.name}</Text>
+          <Text style={styles.productBn}>{product.bn}</Text>
+
+          <Text style={styles.productPrice}>
+            ৳ {product.price}
+          </Text>
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => toggleWishlist(product.id)}
+        style={styles.heartButton}
+      >
+        <Text style={styles.heartText}>
+          {isFavorite ? "❤️" : "♡"}
+        </Text>
+      </Pressable>
+
+     <View style={styles.productActions}>
+  <Pressable
+    onPress={() => addToCart(product.id)}
+    style={styles.addButton}
+  >
+    <Text style={styles.addButtonText}>
+      {quantity > 0
+        ? `+ Add More (${quantity})`
+        : "+ Add Cart"}
+    </Text>
+  </Pressable>
+
+  <Pressable
+    onPress={() => orderNow(product)}
+    style={styles.orderNowButton}
+  >
+    <Text style={styles.orderNowButtonText}>
+      Order Now
+    </Text>
+  </Pressable>
+</View>
+    </View>
+  );
+}
+
+function renderAllProducts() {
+  return (
+    <>
+      <View style={styles.pageHeading}>
+        <Text style={styles.sectionTitle}>All Products</Text>
+        <Text style={styles.sectionBn}>
+          সকল পণ্য এক জায়গায় | Browse All Products
+        </Text>
+        <Text style={styles.productCount}>
+          {visibleProducts.length} টি পণ্য পাওয়া গেছে
+        </Text>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Text style={styles.searchIcon}>🔍</Text>
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search products | পণ্য খুঁজুন..."
+          placeholderTextColor="#94A3B8"
+          style={styles.searchInput}
+        />
+
+        {search.length > 0 && (
+          <Pressable onPress={() => setSearch("")}>
+            <Text style={styles.clearText}>✕</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {renderProductStatus() ?? (
+        <>
+          <View style={styles.productGrid}>
+            {visibleProducts.map(renderProduct)}
+          </View>
+
+          {visibleProducts.length === 0 && (
+            <Text style={styles.emptyText}>
+              কোনো পণ্য পাওয়া যায়নি।
+            </Text>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+  function renderHome() {
+    return (
+      <>
+        <View style={styles.location}>
+          <Text style={styles.locationIcon}>📍</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.smallText}>Deliver to | ডেলিভারি ঠিকানা</Text>
+            <Text style={styles.locationName}>Your Location, Bangladesh</Text>
+          </View>
+          <Text style={styles.changeText}>Change</Text>
+        </View>
+
+        <View style={styles.searchBox}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search products | পণ্য খুঁজুন..."
+            placeholderTextColor="#94A3B8"
+            style={styles.searchInput}
+          />
+          {search.length > 0 && (
+            <Pressable onPress={() => setSearch("")}>
+              <Text style={styles.clearText}>✕</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.banner}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bannerSmall}>WELCOME TO INDERJANI</Text>
+            <Text style={styles.bannerTitle}>Everything You Need!</Text>
+            <Text style={styles.bannerBn}>
+              আপনার নিত্যপ্রয়োজনীয় সবকিছু এক জায়গায়
+            </Text>
+            <Text style={styles.bannerOffer}>Shop Smart. Save More.</Text>
+          </View>
+          <Text style={styles.bannerEmoji}>🛍️</Text>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Categories</Text>
+            <Text style={styles.sectionBn}>সকল ক্যাটাগরি</Text>
+          </View>
+          <Pressable onPress={() => setActiveTab("Categories")}>
+            <Text style={styles.seeAll}>See All →</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.categoryGrid}>
+          {categories.map((item) => (
+            <Pressable
+              key={item.name}
+              onPress={() => openCategory(item.name)}
+              style={styles.categoryItem}
+            >
+              <View style={styles.categoryIcon}>
+                <Text style={{ fontSize: 28 }}>{item.icon}</Text>
+              </View>
+              <Text style={styles.categoryName}>{item.name}</Text>
+              <Text style={styles.categoryBn}>{item.bn}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Popular Products</Text>
+            <Text style={styles.sectionBn}>জনপ্রিয় পণ্যসমূহ</Text>
+          </View>
+          <Pressable
+  onPress={() => {
+    setActiveTab("All Products");
+    setActiveCategory("All");
+    setSearch("");
+  }}
+>
+  <Text style={styles.seeAll}>View All →</Text>
+</Pressable>
+        </View>
+
+       {renderProductStatus() ?? (
+  <View style={styles.productGrid}>
+    {products.slice(0, 4).map(renderProduct)}
+  </View>
+)}
+      </>
+    );
+  }
+
+  function renderCategories() {
+    return (
+      <>
+        <View style={styles.pageHeading}>
+          <Text style={styles.sectionTitle}>All Categories</Text>
+          <Text style={styles.sectionBn}>সকল ক্যাটাগরির পণ্য দেখুন</Text>
+        </View>
+
+        <View style={styles.categoryGrid}>
+          <Pressable
+            onPress={() => setActiveCategory("All")}
+            style={styles.categoryItem}
+          >
+            <View style={styles.categoryIcon}>
+              <Text style={{ fontSize: 28 }}>🛍️</Text>
+            </View>
+            <Text style={styles.categoryName}>All Products</Text>
+            <Text style={styles.categoryBn}>সকল পণ্য</Text>
+          </Pressable>
+
+          {categories.map((item) => (
+            <Pressable
+              key={item.name}
+              onPress={() => setActiveCategory(item.name)}
+              style={[
+                styles.categoryItem,
+                activeCategory === item.name && styles.selectedCategory,
+              ]}
+            >
+              <View style={styles.categoryIcon}>
+                <Text style={{ fontSize: 28 }}>{item.icon}</Text>
+              </View>
+              <Text style={styles.categoryName}>{item.name}</Text>
+              <Text style={styles.categoryBn}>{item.bn}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            {activeCategory === "All" ? "All Products" : activeCategory}
+          </Text>
+          <Text style={styles.sectionBn}>
+            {visibleProducts.length} টি পণ্য
+          </Text>
+        </View>
+
+        <View style={styles.productGrid}>
+          {visibleProducts.map(renderProduct)}
+        </View>
+
+        {visibleProducts.length === 0 && (
+          <Text style={styles.emptyText}>এই ক্যাটাগরিতে এখনো পণ্য নেই।</Text>
+        )}
+      </>
+    );
+  }
+
+  function renderWishlist() {
+    const favoriteProducts = products.filter((product) =>
+      wishlist.includes(product.id)
+    );
+
+    return (
+      <>
+        <View style={styles.pageHeading}>
+          <Text style={styles.sectionTitle}>My Wishlist</Text>
+          <Text style={styles.sectionBn}>আপনার পছন্দের পণ্য</Text>
+        </View>
+
+        {favoriteProducts.length > 0 ? (
+          <View style={styles.productGrid}>
+            {favoriteProducts.map(renderProduct)}
+          </View>
+        ) : (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyEmoji}>♡</Text>
+            <Text style={styles.emptyTitle}>Wishlist is Empty</Text>
+            <Text style={styles.emptyText}>এখনো কোনো পণ্য পছন্দের তালিকায় যোগ করেননি।</Text>
+            <Pressable
+              onPress={() => setActiveTab("Home")}
+              style={styles.primaryButton}
+            >
+              <Text style={styles.primaryButtonText}>Explore Products</Text>
+            </Pressable>
+          </View>
+        )}
+      </>
+    );
+  }
+
+  function renderCart() {
+    return (
+      <>
+        <View style={styles.pageHeading}>
+          <Text style={styles.sectionTitle}>My Cart</Text>
+          <Text style={styles.sectionBn}>আপনার কেনাকাটার তালিকা</Text>
+        </View>
+
+        {cartProducts.length > 0 ? (
+          <>
+            {cartProducts.map((product) => (
+              <View key={product.id} style={styles.cartItem}>
+                <Text style={styles.cartEmoji}>{product.emoji}</Text>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.productName}>{product.name}</Text>
+                  <Text style={styles.productBn}>{product.bn}</Text>
+                  <Text style={styles.productPrice}>৳ {product.price}</Text>
+                </View>
+
+                <View style={styles.quantityControl}>
+                  <Pressable
+                    onPress={() => decreaseQuantity(product.id)}
+                    style={styles.quantityButton}
+                  >
+                    <Text style={styles.quantityText}>−</Text>
+                  </Pressable>
+
+                  <Text style={styles.quantityNumber}>
+                    {cart[product.id]}
+                  </Text>
+
+                  <Pressable
+                    onPress={() => addToCart(product.id)}
+                    style={styles.quantityButton}
+                  >
+                    <Text style={styles.quantityText}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+
+            <View style={styles.totalBox}>
+              <Text style={styles.totalLabel}>Total | সর্বমোট</Text>
+              <Text style={styles.totalPrice}>৳ {cartTotal}</Text>
+              <Text style={styles.noteText}>
+                Delivery charge checkout-এ হিসাব করা হবে।
+              </Text>
+              <Pressable
+                onPress={() => {
+  router.push({
+    pathname: "/checkout",
+    params: {
+      cartData: JSON.stringify(cart),
+    },
+  });
+}}
+                style={styles.primaryButton}
+              >
+                <Text style={styles.primaryButtonText}>
+                  Checkout | অর্ডার করুন
+                </Text>
+              </Pressable>
+              <Text style={styles.noteText}>
+                Checkout ও Payment পরবর্তী ধাপে যুক্ত হবে।
+              </Text>
+            </View>
+          </>
+        ) : (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyEmoji}>🛒</Text>
+            <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
+            <Text style={styles.emptyText}>আপনার কার্টে এখনো কোনো পণ্য নেই।</Text>
+           <Pressable
+  onPress={() => {
+    router.push({
+      pathname: "/checkout",
+      params: {
+        cartData: JSON.stringify(cart),
+      },
+    });
+  }}
+  style={styles.primaryButton}
+>
+              <Text style={styles.primaryButtonText}>Start Shopping</Text>
+            </Pressable>
+          </View>
+        )}
+      </>
+    );
+  }
+
+  const handleLogout = async () => {
+  try {
+    setIsLoggingOut(true);
+
+    const result = await authClient.signOut();
+
+    if (result.error) {
+      throw new Error(result.error.message || "Logout failed");
+    }
+
+    setLogoutModalVisible(false);
+    router.replace("/");
+  } catch (error) {
+    console.error("Logout error:", error);
+  } finally {
+    setIsLoggingOut(false);
+  }
+};
+
+  function renderAccount() {
+    return (
+      <View style={styles.accountBox}>
+        <Text style={styles.accountEmoji}>👤</Text>
+        <Text style={styles.sectionTitle}>My Account</Text>
+        <Text style={styles.sectionBn}>আপনার অ্যাকাউন্ট</Text>
+
+        {["Login | লগইন", "My Orders | আমার অর্ডার", "My Address | ঠিকানা", "Help & Support | সহায়তা"].map((item) => (
+          <View key={item} style={styles.accountRow}>
+            <Text style={styles.accountRowText}>{item}</Text>
+            <Text style={styles.seeAll}>›</Text>
+          </View>
+        ))}
+
+        {adminProfile && (
+  <Pressable
+    style={[
+      styles.accountRow,
+      {
+        backgroundColor: "#E8F5EE",
+        borderWidth: 1,
+        borderColor: "#087F5B",
+        marginTop: 12,
+      },
+    ]}
+    onPress={() => router.push("/admin" as any)}
+  >
+    <View>
+      <Text
+        style={[
+          styles.accountRowText,
+          { color: "#087F5B", fontSize: 15 },
+        ]}
+      >
+        🛡️ Admin Dashboard
+      </Text>
+
+      <Text style={{ color: "#64748B", fontSize: 11, marginTop: 3 }}>
+        অ্যাডমিন ড্যাশবোর্ড
+      </Text>
+    </View>
+
+    <Text style={[styles.seeAll, { color: "#087F5B" }]}>›</Text>
+  </Pressable>
+)}
+
+        <Text style={styles.noteText}>
+          Login, Registration ও Order History পরবর্তী ধাপে যুক্ত হবে।
+        </Text>
+      </View>
+    );
+  }
+
+  if (!isStorageReady) {
+    return (
+    <View
+      style={[
+        styles.screen,
+        {
+          justifyContent: "center",
+          alignItems: "center",
+        },
+      ]}
+    >
+      <StatusBar barStyle="light-content" />
+
+      <ActivityIndicator size="large" color="#087F5B" />
+
+      <Text style={{ marginTop: 12, color: "#087F5B", fontWeight: "700" }}>
+        Loading your shopping data...
+      </Text>
+
+      <Text style={{ marginTop: 5, color: "#64748B", fontSize: 12 }}>
+        আপনার তথ্য লোড হচ্ছে...
+      </Text>
+    </View>
+  );
+  }
+  return (
+    <View style={styles.screen}>
+<StatusBar barStyle="light-content" />
+
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.logo}>🛍️ ইন্দারজানি</Text>
+          <Text style={styles.logoSub}>অনলাইন বাজার</Text>
+        </View>
+
+        <View style={styles.cartHeader}>
+          <Text style={styles.headerCartIcon}>🛒</Text>
+          {cartCount > 0 && (
+            <View style={styles.cartBadge}>
+              <Text style={styles.cartBadgeText}>{cartCount}</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <View style={styles.topNavigation}>
+  <Pressable
+    onPress={() => {
+      setActiveTab("Home");
+      setActiveCategory("All");
+      setSearch("");
+    }}
+    style={[
+      styles.topNavItem,
+      activeTab === "Home" && styles.topNavActive,
+    ]}
+  >
+    <Text
+      style={[
+        styles.topNavText,
+        activeTab === "Home" && styles.topNavActiveText,
+      ]}
+    >
+      🏠 Home
+    </Text>
+  </Pressable>
+
+  <Pressable
+    onPress={() => {
+      setActiveTab("All Products");
+      setActiveCategory("All");
+      setSearch("");
+    }}
+    style={[
+      styles.topNavItem,
+      activeTab === "All Products" && styles.topNavActive,
+    ]}
+  >
+    <Text
+      style={[
+        styles.topNavText,
+        activeTab === "All Products" && styles.topNavActiveText,
+      ]}
+    >
+      🛍️ All Products
+    </Text>
+  </Pressable>
+
+  <Pressable
+  style={styles.accountRow}
+  onPress={() => setLogoutModalVisible(true)}
+>
+  <Text style={[styles.accountRowText, { color: "#DC2626" }]}>
+    Logout
+  </Text>
+  <Text style={styles.seeAll}>›</Text>
+</Pressable>
+</View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={{ paddingBottom: 25 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {activeTab === "Home" && renderHome()}
+        {activeTab === "All Products" && renderAllProducts()}
+        {activeTab === "Categories" && (
+          <>
+            <View style={styles.searchBox}>
+              <Text style={styles.searchIcon}>🔍</Text>
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search products | পণ্য খুঁজুন..."
+                placeholderTextColor="#94A3B8"
+                style={styles.searchInput}
+              />
+            </View>
+            {renderProductStatus() ?? (
+  <>
+    <View style={styles.productGrid}>
+      {visibleProducts.map(renderProduct)}
+    </View>
+
+    {visibleProducts.length === 0 && (
+      <Text style={styles.emptyText}>
+        এই ক্যাটাগরিতে এখনো পণ্য নেই।
+      </Text>
+    )}
+  </>
+)}
+          </>
+        )}
+        {activeTab === "Wishlist" && renderWishlist()}
+        {activeTab === "Cart" && renderCart()}
+        {activeTab === "Account" && renderAccount()}
+      </ScrollView>
+
+      <View style={styles.bottomNav}>
+        {(
+          [
+            { name: "Home", icon: "⌂", label: "Home" },
+            { name: "Categories", icon: "▦", label: "Categories" },
+            { name: "Wishlist", icon: "♡", label: "Wishlist" },
+            { name: "Cart", icon: "🛒", label: "Cart" },
+            { name: "Account", icon: "♙", label: "Account" },
+          ] as const
+        ).map((item) => (
+          <Pressable
+            key={item.name}
+            onPress={() => setActiveTab(item.name)}
+            style={styles.navItem}
+          >
+            <Text
+              style={[
+                styles.navIcon,
+                activeTab === item.name && styles.activeNavIcon,
+              ]}
+            >
+              {item.icon}
+            </Text>
+            <Text
+              style={[
+                styles.navText,
+                activeTab === item.name && styles.activeNavText,
+              ]}
+            >
+              {item.label}
+            </Text>
+            {item.name === "Cart" && cartCount > 0 && (
+              <View style={styles.navBadge}>
+                <Text style={styles.cartBadgeText}>{cartCount}</Text>
+              </View>
+            )}
+          </Pressable>
+        ))}
+      </View>
+
+          <Modal
+      visible={logoutModalVisible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (!isLoggingOut) {
+          setLogoutModalVisible(false);
+        }
+      }}
+    >
+      <View style={styles.logoutModalOverlay}>
+        <View style={styles.logoutModalContainer}>
+          <View style={styles.logoutIconCircle}>
+            <Text style={styles.logoutIcon}>🚪</Text>
+          </View>
+
+          <Text style={styles.logoutModalTitle}>
+            Logout Confirmation
+          </Text>
+
+          <Text style={styles.logoutModalSubtitle}>
+            আপনি কি সত্যিই আপনার অ্যাকাউন্ট থেকে Logout করতে চান?
+          </Text>
+
+          <View style={styles.logoutModalActions}>
+            <Pressable
+              style={styles.logoutCancelButton}
+              disabled={isLoggingOut}
+              onPress={() => setLogoutModalVisible(false)}
+            >
+              <Text style={styles.logoutCancelText}>
+                Cancel
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.logoutConfirmButton}
+              disabled={isLoggingOut}
+              onPress={handleLogout}
+            >
+              {isLoggingOut ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.logoutConfirmText}>
+                  Yes, Logout
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#F8FAFC" },
+  content: { flex: 1 },
+
+  header: {
+    backgroundColor: "#087F5B",
+    paddingHorizontal: 18,
+    paddingTop: 48,
+    paddingBottom: 15,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  logo: { color: "#FFFFFF", fontSize: 24, fontWeight: "900" },
+  logoSub: { color: "#D1FAE5", fontSize: 16, marginTop: 3,marginLeft: 38 },
+  cartHeader: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "#FFFFFF25",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCartIcon: { fontSize: 22 },
+  cartBadge: {
+    position: "absolute",
+    top: -5,
+    right: -5,
+    backgroundColor: "#EF4444",
+    borderRadius: 10,
+    minWidth: 19,
+    height: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cartBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
+
+  location: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    padding: 14,
+  },
+  locationIcon: { fontSize: 21, marginRight: 10 },
+  smallText: { fontSize: 10, color: "#64748B" },
+  locationName: { fontSize: 13, fontWeight: "700", color: "#1E293B", marginTop: 3 },
+  changeText: { color: "#087F5B", fontSize: 12, fontWeight: "800" },
+
+  searchBox: {
+    margin: 16,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+  },
+  searchIcon: { fontSize: 18 },
+  searchInput: { flex: 1, paddingHorizontal: 10, color: "#1E293B" },
+  clearText: { color: "#64748B", fontSize: 17, padding: 5 },
+
+  banner: {
+    marginHorizontal: 16,
+    padding: 18,
+    minHeight: 165,
+    borderRadius: 17,
+    backgroundColor: "#087F5B",
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  bannerSmall: { color: "#A7F3D0", fontSize: 9, fontWeight: "900" },
+  bannerTitle: { color: "#FFFFFF", fontSize: 21, fontWeight: "900", marginTop: 8 },
+  bannerBn: { color: "#D1FAE5", fontSize: 11, marginTop: 6 },
+  bannerOffer: { color: "#FDE68A", fontWeight: "900", marginTop: 12 },
+  bannerEmoji: { fontSize: 55 },
+
+  sectionHeader: {
+    marginHorizontal: 17,
+    marginTop: 23,
+    marginBottom: 13,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  sectionTitle: { color: "#172B4D", fontSize: 18, fontWeight: "900" },
+  sectionBn: { color: "#64748B", fontSize: 11, marginTop: 4 },
+  seeAll: { color: "#087F5B", fontSize: 12, fontWeight: "800" },
+
+  categoryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 9,
+  },
+  categoryItem: {
+    width: "25%",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  selectedCategory: { backgroundColor: "#DCFCE7" },
+  categoryIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 17,
+    backgroundColor: "#E1F5EB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryName: { color: "#334155", fontSize: 10, fontWeight: "800", marginTop: 7 },
+  categoryBn: { color: "#64748B", fontSize: 10, marginTop: 3 },
+
+  productGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 10,
+    justifyContent: "space-between",
+  },
+  productCard: {
+    width: "48%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
+    marginBottom: 12,
+  },
+  productImage: {
+    height: 105,
+    backgroundColor: "#E1F5EB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  productImageContent: {
+  width: "100%",
+  height: "100%",
+},
+  productEmoji: { fontSize: 48 },
+  heartButton: {
+    position: "absolute",
+    top: 7,
+    right: 7,
+    width: 30,
+    height: 30,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heartText: { color: "#EF4444", fontSize: 19 },
+  productInfo: { padding: 10 },
+  productName: { color: "#1E293B", fontSize: 12, fontWeight: "800" },
+  productBn: { color: "#64748B", fontSize: 10, marginTop: 4 },
+  productPrice: { color: "#087F5B", fontSize: 15, fontWeight: "900", marginTop: 8 },
+
+  productActions: {
+  paddingHorizontal: 9,
+  paddingBottom: 10,
+  gap: 7,
+},
+
+addButton: {
+  backgroundColor: "#087F5B",
+  borderRadius: 8,
+  paddingVertical: 10,
+  alignItems: "center",
+},
+
+addButtonText: {
+  color: "#FFFFFF",
+  fontSize: 11,
+  fontWeight: "800",
+},
+
+orderNowButton: {
+  backgroundColor: "#172B24",
+  borderRadius: 8,
+  paddingVertical: 10,
+  alignItems: "center",
+},
+
+orderNowButtonText: {
+  color: "#FFFFFF",
+  fontSize: 11,
+  fontWeight: "800",
+},
+
+  
+  pageHeading: { margin: 18 },
+  emptyBox: { alignItems: "center", padding: 28, marginTop: 30 },
+  emptyEmoji: { fontSize: 55, color: "#087F5B" },
+  emptyTitle: { color: "#172B4D", fontSize: 19, fontWeight: "900", marginTop: 12 },
+  emptyText: { color: "#64748B", textAlign: "center", fontSize: 12, marginTop: 8 },
+  primaryButton: {
+    backgroundColor: "#087F5B",
+    borderRadius: 10,
+    padding: 13,
+    alignItems: "center",
+    marginTop: 18,
+    alignSelf: "stretch",
+  },
+  primaryButtonText: { color: "#FFFFFF", fontWeight: "900", fontSize: 13 },
+
+  cartItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    marginHorizontal: 15,
+    marginBottom: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  cartEmoji: { fontSize: 35, marginRight: 12 },
+  quantityControl: { flexDirection: "row", alignItems: "center" },
+  quantityButton: {
+    width: 29,
+    height: 29,
+    backgroundColor: "#E1F5EB",
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quantityText: { color: "#087F5B", fontSize: 19, fontWeight: "900" },
+  quantityNumber: { color: "#172B4D", fontWeight: "900", marginHorizontal: 9 },
+  totalBox: {
+    backgroundColor: "#FFFFFF",
+    margin: 15,
+    padding: 17,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  totalLabel: { color: "#64748B", fontSize: 13 },
+  totalPrice: { color: "#087F5B", fontSize: 25, fontWeight: "900", marginTop: 5 },
+  noteText: { color: "#64748B", fontSize: 10, marginTop: 10, textAlign: "center" },
+
+  accountBox: { padding: 20, alignItems: "center" },
+  accountEmoji: { fontSize: 55, marginBottom: 10 },
+  accountRow: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 10,
+    padding: 16,
+    marginTop: 10,
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  accountRowText: { color: "#334155", fontWeight: "700", fontSize: 13 },
+
+  bottomNav: {
+    height: 62,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "center",
+  },
+  navItem: { flex: 1, alignItems: "center", justifyContent: "center" },
+  navIcon: { fontSize: 21, color: "#64748B" },
+  activeNavIcon: { color: "#087F5B" },
+  navText: { fontSize: 9, color: "#64748B", marginTop: 3 },
+  activeNavText: { color: "#087F5B", fontWeight: "900" },
+  navBadge: {
+    position: "absolute",
+    top: -3,
+    right: 12,
+    backgroundColor: "#EF4444",
+    borderRadius: 10,
+    minWidth: 17,
+    height: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statusBox: {
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 24,
+  marginHorizontal: 16,
+  marginTop: 12,
+  backgroundColor: "#FFFFFF",
+  borderRadius: 14,
+  borderWidth: 1,
+  borderColor: "#E2E8F0",
+},
+statusTitle: {
+  color: "#172B4D",
+  fontSize: 15,
+  fontWeight: "800",
+  marginTop: 10,
+  textAlign: "center",
+},
+statusBn: {
+  color: "#64748B",
+  fontSize: 12,
+  marginTop: 7,
+  textAlign: "center",
+},
+topNavigation: {
+  flexDirection: "row",
+  alignItems: "center",
+  backgroundColor: "#FFFFFF",
+  paddingHorizontal: 15,
+  paddingVertical: 10,
+  borderBottomWidth: 1,
+  borderBottomColor: "#E2E8F0",
+  gap: 12,
+},
+
+topNavItem: {
+  paddingVertical: 9,
+  paddingHorizontal: 15,
+  borderRadius: 9,
+},
+
+topNavActive: {
+  backgroundColor: "#E1F5EB",
+},
+
+topNavText: {
+  color: "#64748B",
+  fontSize: 13,
+  fontWeight: "700",
+},
+
+topNavActiveText: {
+  color: "#087F5B",
+  fontWeight: "900",
+},
+
+productCount: {
+  color: "#087F5B",
+  fontSize: 12,
+  fontWeight: "800",
+  marginTop: 8,
+},
+
+logoutModalOverlay: {
+  flex: 1,
+  backgroundColor: "rgba(15, 23, 42, 0.65)",
+  justifyContent: "center",
+  alignItems: "center",
+  padding: 24,
+},
+logoutModalContainer: {
+  width: "100%",
+  maxWidth: 360,
+  backgroundColor: "#FFFFFF",
+  borderRadius: 24,
+  padding: 24,
+  alignItems: "center",
+},
+logoutIconCircle: {
+  width: 60,
+  height: 60,
+  borderRadius: 30,
+  backgroundColor: "#FEE2E2",
+  justifyContent: "center",
+  alignItems: "center",
+  marginBottom: 18,
+},
+logoutIcon: {
+  fontSize: 30,
+},
+logoutModalTitle: {
+  fontSize: 21,
+  fontWeight: "800",
+  color: "#0F172A",
+  textAlign: "center",
+},
+logoutModalSubtitle: {
+  fontSize: 14,
+  color: "#64748B",
+  textAlign: "center",
+  lineHeight: 23,
+  marginTop: 12,
+  marginBottom: 24,
+},
+logoutModalActions: {
+  flexDirection: "row",
+  width: "100%",
+  gap: 12,
+},
+logoutCancelButton: {
+  flex: 1,
+  paddingVertical: 14,
+  borderRadius: 12,
+  backgroundColor: "#F1F5F9",
+  alignItems: "center",
+  justifyContent: "center",
+},
+logoutCancelText: {
+  color: "#334155",
+  fontSize: 14,
+  fontWeight: "700",
+},
+logoutConfirmButton: {
+  flex: 1,
+  paddingVertical: 14,
+  borderRadius: 12,
+  backgroundColor: "#DC2626",
+  alignItems: "center",
+  justifyContent: "center",
+},
+logoutConfirmText: {
+  color: "#FFFFFF",
+  fontSize: 14,
+  fontWeight: "700",
+},
+});

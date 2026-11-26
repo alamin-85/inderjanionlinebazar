@@ -5,7 +5,7 @@ import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
   const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = Colors[scheme === "dark" ? "dark" : "light"];
 
   return (
     <NativeTabs
@@ -26,6 +26,13 @@ export default function AppTabs() {
           src={require('@/assets/images/tabIcons/explore.png')}
           renderingMode="template"
         />
+        <NativeTabs.Trigger name="cart">
+  <NativeTabs.Trigger.Label>Cart</NativeTabs.Trigger.Label>
+  <NativeTabs.Trigger.Icon
+    sf="cart"
+    renderingMode="template"
+  />
+</NativeTabs.Trigger>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
