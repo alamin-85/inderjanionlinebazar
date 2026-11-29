@@ -1,9 +1,15 @@
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   View,
   Text,
-    Image,
+  Image,
+  FlatList,
   TextInput,
   ScrollView,
   StyleSheet,
@@ -15,7 +21,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter, useFocusEffect } from "expo-router";
 import { getProducts, type Product } from "@/services/productService";
-import { authClient } from "@/lib/auth-client";
+import { authClient,useSession } from "@/lib/auth-client";
 import {
   getAdminProfile,
   type AdminProfile,
@@ -46,6 +52,9 @@ const WISHLIST_STORAGE_KEY = "@inderjani_wishlist";
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { data: session } = useSession();
+
+const isLoggedIn = !!session?.user;
   const [adminProfile, setAdminProfile] =
   useState<AdminProfile | null>(null);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
@@ -88,6 +97,33 @@ useFocusEffect(
 const [wishlist, setWishlist] = useState<string[]>([]);
 const [isStorageReady, setIsStorageReady] = useState(false);
 const [products, setProducts] = useState<Product[]>([]);
+const popularProducts = products.slice(0, 5);
+
+const popularSliderRef = useRef<FlatList<Product>>(null);
+
+const [popularIndex, setPopularIndex] = useState(0);
+
+const [popularSliderWidth, setPopularSliderWidth] = useState(0);
+useEffect(() => {
+  if (popularProducts.length <= 1 || popularSliderWidth <= 0) {
+    return;
+  }
+
+  const timer = setInterval(() => {
+    setPopularIndex((current) => {
+      const next = (current + 1) % popularProducts.length;
+
+      popularSliderRef.current?.scrollToIndex({
+        index: next,
+        animated: true,
+      });
+
+      return next;
+    });
+  }, 3000);
+
+  return () => clearInterval(timer);
+}, [popularProducts.length, popularSliderWidth]);
 
 useEffect(() => {
   let active = true;
@@ -128,6 +164,27 @@ useEffect(() => {
 
 const [productsLoading, setProductsLoading] = useState(true);
 const [productsError, setProductsError] = useState("");
+
+const [accountModal, setAccountModal] = useState({
+  visible: false,
+  title: "",
+  message: "",
+});
+
+const showAccountModal = (title: string, message: string) => {
+  setAccountModal({
+    visible: true,
+    title,
+    message,
+  });
+};
+
+const closeAccountModal = () => {
+  setAccountModal((prev) => ({
+    ...prev,
+    visible: false,
+  }));
+};
 
 useFocusEffect(
   useCallback(() => {
@@ -498,14 +555,109 @@ function renderAllProducts() {
   function renderHome() {
     return (
       <>
-        <View style={styles.location}>
+      
+      {renderProductStatus() ?? (
+  <View
+    style={styles.popularSliderContainer}
+    onLayout={(event) =>
+      setPopularSliderWidth(event.nativeEvent.layout.width)
+    }
+  >
+    <FlatList
+      ref={popularSliderRef}
+      data={popularProducts}
+      horizontal
+      pagingEnabled
+      showsHorizontalScrollIndicator={false}
+      keyExtractor={(item) => String(item.id)}
+      getItemLayout={(_, index) => ({
+        length: popularSliderWidth,
+        offset: popularSliderWidth * index,
+        index,
+      })}
+      onMomentumScrollEnd={(event) => {
+        if (popularSliderWidth <= 0) return;
+
+        const index = Math.round(
+          event.nativeEvent.contentOffset.x / popularSliderWidth
+        );
+
+        setPopularIndex(index);
+      }}
+      onScrollToIndexFailed={(info) => {
+        popularSliderRef.current?.scrollToOffset({
+          offset: info.index * popularSliderWidth,
+          animated: true,
+        });
+      }}
+      renderItem={({ item }) => (
+        <Pressable
+          style={[
+            styles.popularSlideCard,
+            { width: popularSliderWidth },
+          ]}
+          onPress={() => openProduct(item)}
+        >
+          <View style={styles.popularSlideInfo}>
+            <Text style={styles.popularSlideLabel}>
+              ⭐ POPULAR PRODUCT
+            </Text>
+
+            <Text style={styles.popularSlideName}>
+              {item.name}
+            </Text>
+
+            <Text style={styles.popularSlideBn}>
+              {item.bn}
+            </Text>
+
+            <Text style={styles.popularSlidePrice}>
+              ৳{item.price}
+            </Text>
+
+            <Text style={styles.popularSlideButton}>
+              View Details →
+            </Text>
+          </View>
+
+          <View style={styles.popularSlideImageBox}>
+            {item.image ? (
+              <Image
+                source={{ uri: item.image }}
+                style={styles.popularSlideImage}
+                resizeMode="contain"
+              />
+            ) : (
+              <Text style={styles.popularSlideEmoji}>
+                {item.emoji || "🛍️"}
+              </Text>
+            )}
+          </View>
+        </Pressable>
+      )}
+    />
+
+    <View style={styles.popularDots}>
+      {popularProducts.map((item, index) => (
+        <View
+          key={String(item.id)}
+          style={[
+            styles.popularDot,
+            popularIndex === index && styles.popularDotActive,
+          ]}
+        />
+      ))}
+    </View>
+  </View>
+)}
+        {/* <View style={styles.location}>
           <Text style={styles.locationIcon}>📍</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.smallText}>Deliver to | ডেলিভারি ঠিকানা</Text>
             <Text style={styles.locationName}>Your Location, Bangladesh</Text>
           </View>
           <Text style={styles.changeText}>Change</Text>
-        </View>
+        </View> */}
 
         <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>🔍</Text>
@@ -523,7 +675,7 @@ function renderAllProducts() {
           )}
         </View>
 
-        <View style={styles.banner}>
+        {/* <View style={styles.banner}>
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerSmall}>WELCOME TO INDERJANI</Text>
             <Text style={styles.bannerTitle}>Everything You Need!</Text>
@@ -543,7 +695,7 @@ function renderAllProducts() {
           <Pressable onPress={() => setActiveTab("Categories")}>
             <Text style={styles.seeAll}>See All →</Text>
           </Pressable>
-        </View>
+        </View> */}
 
         <View style={styles.categoryGrid}>
           {categories.map((item) => (
@@ -788,58 +940,190 @@ function renderAllProducts() {
   }
 };
 
-  function renderAccount() {
-    return (
-      <View style={styles.accountBox}>
-        <Text style={styles.accountEmoji}>👤</Text>
-        <Text style={styles.sectionTitle}>My Account</Text>
-        <Text style={styles.sectionBn}>আপনার অ্যাকাউন্ট</Text>
+ 
+function renderAccount() {
+  const accountMenu = [
+    {
+      id: "orders",
+      icon: "📦",
+      title: "My Orders",
+      subtitle: "আমার অর্ডার",
+      action: () =>
+        showAccountModal(
+          "My Orders",
+          "আপনার অর্ডার হিস্টোরি শীঘ্রই যুক্ত করা হবে।"
+        ),
+    },
+    {
+      id: "address",
+      icon: "📍",
+      title: "My Address",
+      subtitle: "আমার ঠিকানা",
+      action: () =>
+        showAccountModal(
+          "My Address",
+          "আপনার ঠিকানা পরিচালনার সুবিধা শীঘ্রই আসছে।"
+        ),
+    },
+    {
+      id: "support",
+      icon: "🎧",
+      title: "Help & Support",
+      subtitle: "সাহায্য ও যোগাযোগ",
+      action: () =>
+        showAccountModal(
+          "Help & Support",
+          "Customer Support সুবিধা শীঘ্রই যুক্ত করা হবে।"
+        ),
+    },
+  ];
 
-        {["Login | লগইন", "My Orders | আমার অর্ডার", "My Address | ঠিকানা", "Help & Support | সহায়তা"].map((item) => (
-          <View key={item} style={styles.accountRow}>
-            <Text style={styles.accountRowText}>{item}</Text>
-            <Text style={styles.seeAll}>›</Text>
-          </View>
-        ))}
+  return (
+    <View style={styles.accountBox}>
+      <Text style={styles.accountEmoji}>👤</Text>
+      <Text style={styles.sectionTitle}>My Account</Text>
+      <Text style={styles.sectionBn}>আপনার অ্যাকাউন্ট</Text>
 
-        {adminProfile && (
-  <Pressable
-    style={[
-      styles.accountRow,
-      {
-        backgroundColor: "#E8F5EE",
-        borderWidth: 1,
-        borderColor: "#087F5B",
-        marginTop: 12,
-      },
-    ]}
-    onPress={() => router.push("/admin" as any)}
-  >
-    <View>
-      <Text
-        style={[
-          styles.accountRowText,
-          { color: "#087F5B", fontSize: 15 },
-        ]}
-      >
-        🛡️ Admin Dashboard
+{!isLoggedIn && (
+  <View style={{ marginTop: 18, gap: 12 }}>
+    <Pressable
+      style={[
+        styles.accountRow,
+        {
+          backgroundColor: "#087F5B",
+          borderColor: "#087F5B",
+        },
+      ]}
+      onPress={() => router.push("/(auth)/login" as any)}
+    >
+      <Text style={[styles.accountRowText, { color: "#FFFFFF" }]}>
+        🔐 Login / লগইন
       </Text>
+      <Text style={{ color: "#FFFFFF", fontSize: 20 }}>›</Text>
+    </Pressable>
 
-      <Text style={{ color: "#64748B", fontSize: 11, marginTop: 3 }}>
-        অ্যাডমিন ড্যাশবোর্ড
+    <Pressable
+      style={[
+        styles.accountRow,
+        {
+          backgroundColor: "#FFFFFF",
+          borderWidth: 1,
+          borderColor: "#087F5B",
+        },
+      ]}
+      onPress={() => router.push("/(auth)/register" as any)}
+    >
+      <Text style={[styles.accountRowText, { color: "#087F5B" }]}>
+        📝 Create Account / Register
       </Text>
-    </View>
-
-    <Text style={[styles.seeAll, { color: "#087F5B" }]}>›</Text>
-  </Pressable>
+      <Text style={{ color: "#087F5B", fontSize: 20 }}>›</Text>
+    </Pressable>
+  </View>
 )}
 
-        <Text style={styles.noteText}>
-          Login, Registration ও Order History পরবর্তী ধাপে যুক্ত হবে।
+{isLoggedIn && (
+  <View style={{ marginTop: 18, gap: 12 }}>
+    {/* User Profile */}
+    <View
+      style={[
+        styles.accountRow,
+        {
+          backgroundColor: "#E8F5EE",
+          borderColor: "#087F5B",
+          borderWidth: 1,
+        },
+      ]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.accountRowText, { color: "#087F5B" }]}>
+          👤 {session?.user?.name || "My Profile"}
+        </Text>
+
+        <Text style={{ color: "#64748B", fontSize: 12, marginTop: 5 }}>
+          {session?.user?.email || "User Account"}
         </Text>
       </View>
-    );
-  }
+    </View>
+
+    {/* Logout Button */}
+    <Pressable
+      style={[
+        styles.accountRow,
+        {
+          backgroundColor: "#FFF1F2",
+          borderColor: "#FECACA",
+          borderWidth: 1,
+        },
+      ]}
+      onPress={() => setLogoutModalVisible(true)}
+      disabled={isLoggingOut}
+    >
+      <Text style={[styles.accountRowText, { color: "#DC2626" }]}>
+        🚪 Logout / লগআউট
+      </Text>
+
+      <Text style={{ color: "#DC2626", fontSize: 20 }}>›</Text>
+    </Pressable>
+  </View>
+)}
+
+
+
+      {accountMenu.map((item) => (
+        <Pressable
+          key={item.id}
+          style={styles.accountRow}
+          onPress={item.action}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.accountRowText}>
+              {item.icon} {item.title}
+            </Text>
+            <Text style={{ color: "#64748B", fontSize: 11, marginTop: 4 }}>
+              {item.subtitle}
+            </Text>
+          </View>
+          <Text style={styles.seeAll}>›</Text>
+        </Pressable>
+      ))}
+
+      {adminProfile && (
+        <Pressable
+          style={[
+            styles.accountRow,
+            {
+              backgroundColor: "#E8F5EE",
+              borderWidth: 1,
+              borderColor: "#087F5B",
+              marginTop: 12,
+            },
+          ]}
+          onPress={() => router.push("/admin" as any)}
+        >
+          <View>
+            <Text
+              style={[
+                styles.accountRowText,
+                { color: "#087F5B", fontSize: 15 },
+              ]}
+            >
+              🛡️ Admin Dashboard
+            </Text>
+            <Text style={{ color: "#64748B", fontSize: 11, marginTop: 3 }}>
+              অ্যাডমিন ড্যাশবোর্ড
+            </Text>
+          </View>
+          <Text style={[styles.seeAll, { color: "#087F5B" }]}>›</Text>
+        </Pressable>
+      )}
+
+      <Text style={styles.noteText}>
+        Login, Registration ও Order History পরবর্তী ধাপে যুক্ত হবে।
+      </Text>
+    </View>
+  );
+}
+
 
   if (!isStorageReady) {
     return (
@@ -870,23 +1154,31 @@ function renderAllProducts() {
     <View style={styles.screen}>
 <StatusBar barStyle="light-content" />
 
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.logo}>🛍️ ইন্দারজানি</Text>
-          <Text style={styles.logoSub}>অনলাইন বাজার</Text>
-        </View>
+      
+<View style={styles.header}>
+  <Image
+    source={require("../../../assets/images/inderjani-logo.png")}
+    style={styles.brandLogo}
+    resizeMode="contain"
+    accessibilityLabel="Inderjani Online Bazar"
+  />
 
-        <View style={styles.cartHeader}>
-          <Text style={styles.headerCartIcon}>🛒</Text>
-          {cartCount > 0 && (
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{cartCount}</Text>
-            </View>
-          )}
-        </View>
+  <Pressable
+    style={styles.cartHeader}
+    onPress={() => setActiveTab("Cart")}
+  >
+    <Text style={styles.headerCartIcon}>🛒</Text>
+
+    {cartCount > 0 && (
+      <View style={styles.cartBadge}>
+        <Text style={styles.cartBadgeText}>{cartCount}</Text>
       </View>
+    )}
+  </Pressable>
+</View>
 
-      <View style={styles.topNavigation}>
+
+      {/* <View style={styles.topNavigation}>
   <Pressable
     onPress={() => {
       setActiveTab("Home");
@@ -929,16 +1221,38 @@ function renderAllProducts() {
     </Text>
   </Pressable>
 
+  
+{isPending ? (
+  <View style={styles.topNavItem}>
+    <ActivityIndicator size="small" color="#087F5B" />
+  </View>
+) : isLoggedIn ? (
   <Pressable
-  style={styles.accountRow}
-  onPress={() => setLogoutModalVisible(true)}
->
-  <Text style={[styles.accountRowText, { color: "#DC2626" }]}>
-    Logout
-  </Text>
-  <Text style={styles.seeAll}>›</Text>
-</Pressable>
-</View>
+    style={[
+      styles.topNavItem,
+      { backgroundColor: "#FEE2E2" },
+    ]}
+    onPress={() => setLogoutModalVisible(true)}
+  >
+    <Text style={[styles.topNavText, { color: "#DC2626" }]}>
+      🚪 Logout
+    </Text>
+  </Pressable>
+) : (
+  <Pressable
+    style={[
+      styles.topNavItem,
+      { backgroundColor: "#DCFCE7" },
+    ]}
+    onPress={() => router.push("/(auth)/login" as any)}
+  >
+    <Text style={[styles.topNavText, { color: "#087F5B" }]}>
+      🔐 Login
+    </Text>
+  </Pressable>
+)}
+
+</View> */}
 
       <ScrollView
         style={styles.content}
@@ -980,45 +1294,82 @@ function renderAllProducts() {
         {activeTab === "Account" && renderAccount()}
       </ScrollView>
 
-      <View style={styles.bottomNav}>
-        {(
-          [
-            { name: "Home", icon: "⌂", label: "Home" },
-            { name: "Categories", icon: "▦", label: "Categories" },
-            { name: "Wishlist", icon: "♡", label: "Wishlist" },
-            { name: "Cart", icon: "🛒", label: "Cart" },
-            { name: "Account", icon: "♙", label: "Account" },
-          ] as const
-        ).map((item) => (
-          <Pressable
-            key={item.name}
-            onPress={() => setActiveTab(item.name)}
-            style={styles.navItem}
-          >
-            <Text
-              style={[
-                styles.navIcon,
-                activeTab === item.name && styles.activeNavIcon,
-              ]}
-            >
-              {item.icon}
-            </Text>
-            <Text
-              style={[
-                styles.navText,
-                activeTab === item.name && styles.activeNavText,
-              ]}
-            >
-              {item.label}
-            </Text>
-            {item.name === "Cart" && cartCount > 0 && (
-              <View style={styles.navBadge}>
-                <Text style={styles.cartBadgeText}>{cartCount}</Text>
-              </View>
-            )}
-          </Pressable>
-        ))}
-      </View>
+     
+<View style={styles.bottomNav}>
+  {(
+    [
+      { name: "Home", icon: "⌂", label: "Home" },
+      { name: "All Products", icon: "🛍️", label: "Products" },
+      { name: "Categories", icon: "▦", label: "Categories" },
+      { name: "Wishlist", icon: "♡", label: "Wishlist" },
+      { name: "Cart", icon: "🛒", label: "Cart" },
+      { name: "Account", icon: "♙", label: "Account" },
+    ] as const
+  ).map((item) => (
+    <Pressable
+      key={item.name}
+      onPress={() => {
+        setActiveTab(item.name);
+        if (item.name === "Home" || item.name === "All Products") {
+          setActiveCategory("All");
+          setSearch("");
+        }
+      }}
+      style={styles.navItem}
+    >
+      <Text
+        style={[
+          styles.navIcon,
+          activeTab === item.name && styles.activeNavIcon,
+        ]}
+      >
+        {item.icon}
+      </Text>
+
+      <Text
+        style={[
+          styles.navText,
+          activeTab === item.name && styles.activeNavText,
+        ]}
+      >
+        {item.label}
+      </Text>
+
+      {item.name === "Cart" && cartCount > 0 && (
+        <View style={styles.navBadge}>
+          <Text style={styles.cartBadgeText}>{cartCount}</Text>
+        </View>
+      )}
+    </Pressable>
+  ))}
+
+  {/* {isPending ? (
+     <View style={styles.navItem}>
+    <ActivityIndicator size="small" color="#087F5B" />
+  </View>
+  ) : isLoggedIn ? (
+     <Pressable
+    style={styles.navItem}
+    onPress={() => setLogoutModalVisible(true)}
+  >
+    <Text style={[styles.navIcon, { color: "#DC2626" }]}>🚪</Text>
+    <Text style={[styles.navText, { color: "#DC2626" }]}>
+      Logout
+    </Text>
+  </Pressable>
+  ) : (
+    <Pressable
+    style={styles.navItem}
+    onPress={() => router.push("/(auth)/login" as any)}
+  >
+    <Text style={[styles.navIcon, { color: "#087F5B" }]}>🔐</Text>
+    <Text style={[styles.navText, { color: "#087F5B" }]}>
+      Login
+    </Text>
+  </Pressable>
+  )} */}
+</View>
+
 
           <Modal
       visible={logoutModalVisible}
@@ -1073,6 +1424,40 @@ function renderAllProducts() {
         </View>
       </View>
     </Modal>
+
+<Modal
+  visible={accountModal.visible}
+  transparent
+  animationType="fade"
+  statusBarTranslucent
+  onRequestClose={closeAccountModal}
+>
+  <View style={styles.accountModalOverlay}>
+    <View style={styles.accountModalContainer}>
+      <View style={styles.accountModalIconCircle}>
+        <Text style={styles.accountModalIcon}>ℹ️</Text>
+      </View>
+
+      <Text style={styles.accountModalTitle}>
+        {accountModal.title}
+      </Text>
+
+      <Text style={styles.accountModalMessage}>
+        {accountModal.message}
+      </Text>
+
+      <Pressable
+        style={styles.accountModalButton}
+        onPress={closeAccountModal}
+      >
+        <Text style={styles.accountModalButtonText}>
+          Got it | ঠিক আছে
+        </Text>
+      </Pressable>
+    </View>
+  </View>
+</Modal>
+
     </View>
   );
 }
@@ -1081,32 +1466,42 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#F8FAFC" },
   content: { flex: 1 },
 
-  header: {
-    backgroundColor: "#087F5B",
-    paddingHorizontal: 18,
-    paddingTop: 48,
-    paddingBottom: 15,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  logo: { color: "#FFFFFF", fontSize: 24, fontWeight: "900" },
-  logoSub: { color: "#D1FAE5", fontSize: 16, marginTop: 3,marginLeft: 38 },
-  cartHeader: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: "#FFFFFF25",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+
+header: {
+  backgroundColor: "#013827",
+  paddingHorizontal: 10,
+  paddingTop: 25,
+  paddingBottom: 0,
+  height: 140,
+  alignItems: "center",
+  justifyContent: "center",
+},
+
+brandLogo: {
+  width: 250,
+  height: 150,
+ 
+},
+
+cartHeader: {
+  position: "absolute",
+  right: 18,
+  top: 82,
+  width: 42,
+  height: 42,
+  borderRadius: 12,
+  backgroundColor: "#FFFFFF25",
+  alignItems: "center",
+  justifyContent: "center",
+},
+
   headerCartIcon: { fontSize: 22 },
   cartBadge: {
     position: "absolute",
     top: -5,
     right: -5,
     backgroundColor: "#EF4444",
-    borderRadius: 10,
+    borderRadius: 15,
     minWidth: 19,
     height: 19,
     alignItems: "center",
@@ -1491,4 +1886,166 @@ logoutConfirmText: {
   fontSize: 14,
   fontWeight: "700",
 },
+
+  accountModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+
+  accountModalContainer: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    padding: 24,
+    alignItems: "center",
+    elevation: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+  },
+
+  accountModalIconCircle: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: "#E1F5EB",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+
+  accountModalIcon: {
+    fontSize: 27,
+  },
+
+  accountModalTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#0F172A",
+    textAlign: "center",
+  },
+
+  accountModalMessage: {
+    fontSize: 13,
+    color: "#64748B",
+    textAlign: "center",
+    lineHeight: 22,
+    marginTop: 12,
+    marginBottom: 22,
+  },
+
+  accountModalButton: {
+    width: "100%",
+    paddingVertical: 13,
+    borderRadius: 12,
+    backgroundColor: "#087F5B",
+    alignItems: "center",
+  },
+
+  accountModalButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  popularSliderContainer: {
+    marginHorizontal: 12,
+    marginTop: 12,
+    marginBottom: 18,
+  },
+
+  popularSlideCard: {
+    minHeight: 190,
+    backgroundColor: "#E8F5EF",
+    borderRadius: 18,
+    padding: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    overflow: "hidden",
+  },
+
+  popularSlideInfo: {
+    flex: 1,
+    paddingRight: 8,
+  },
+
+  popularSlideLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#087F5B",
+    marginBottom: 10,
+  },
+
+  popularSlideName: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: "#123B2D",
+    marginBottom: 4,
+  },
+
+  popularSlideBn: {
+    fontSize: 13,
+    color: "#527568",
+    marginBottom: 10,
+  },
+
+  popularSlidePrice: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#087F5B",
+    marginBottom: 12,
+  },
+
+  popularSlideButton: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#FFFFFF",
+    backgroundColor: "#087F5B",
+    paddingVertical: 9,
+    paddingHorizontal: 13,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+    overflow: "hidden",
+  },
+
+  popularSlideImageBox: {
+    width: 115,
+    height: 135,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  popularSlideImage: {
+    width: "100%",
+    height: "100%",
+  },
+
+  popularSlideEmoji: {
+    fontSize: 65,
+  },
+
+  popularDots: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 12,
+    gap: 6,
+  },
+
+  popularDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: "#CBD5D1",
+  },
+
+  popularDotActive: {
+    width: 22,
+    backgroundColor: "#087F5B",
+  },
 });

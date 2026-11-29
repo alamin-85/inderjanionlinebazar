@@ -5,7 +5,7 @@ import * as SecureStore from "expo-secure-store";
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL ||
-  "http://192.168.0.124:4000";
+  "http://192.168.0.112:4000";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,

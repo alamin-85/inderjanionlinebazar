@@ -17,7 +17,7 @@ import { authClient } from "@/lib/auth-client";
 
 export default function LoginScreen() {
   const router = useRouter();
-
+const [googleLoading, setGoogleLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -66,6 +66,37 @@ export default function LoginScreen() {
       setLoading(false);
     }
   }
+
+
+async function handleGoogleLogin() {
+  try {
+    setGoogleLoading(true);
+
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: "/",
+    });
+
+    if (error) {
+      Alert.alert("Google Login Failed", error.message);
+      return;
+    }
+
+    // On Android, the Expo browser returns after authentication.
+    // On Web, Google OAuth redirects through the browser.
+    router.replace("/");
+  } catch (error) {
+    Alert.alert(
+      "Google Login Error",
+      error instanceof Error
+        ? error.message
+        : "Google দিয়ে Login করা যায়নি।"
+    );
+  } finally {
+    setGoogleLoading(false);
+  }
+}
+
 
   return (
     <KeyboardAvoidingView
@@ -136,6 +167,25 @@ export default function LoginScreen() {
               </Text>
             )}
           </Pressable>
+
+          <Pressable
+  style={[
+    styles.googleButton,
+    googleLoading && styles.disabled,
+  ]}
+  onPress={handleGoogleLogin}
+  disabled={loading || googleLoading}
+>
+  {googleLoading ? (
+    <ActivityIndicator color="#334155" />
+  ) : (
+    <Text style={styles.googleButtonText}>
+      🌐 Continue with Google
+    </Text>
+  )}
+</Pressable>
+
+<Text style={styles.orText}>OR</Text>
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>
@@ -301,4 +351,28 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 25,
   },
+  googleButton: {
+  height: 52,
+  backgroundColor: "#FFFFFF",
+  borderRadius: 11,
+  borderWidth: 1,
+  borderColor: "#CBD5E1",
+  justifyContent: "center",
+  alignItems: "center",
+  marginTop: 14,
+},
+
+googleButtonText: {
+  color: "#334155",
+  fontSize: 14,
+  fontWeight: "800",
+},
+
+orText: {
+  textAlign: "center",
+  color: "#94A3B8",
+  fontSize: 12,
+  fontWeight: "800",
+  marginTop: 18,
+},
 });
