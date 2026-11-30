@@ -53,6 +53,7 @@ const WISHLIST_STORAGE_KEY = "@inderjani_wishlist";
 
 export default function HomeScreen() {
    const { width: screenWidth } = useWindowDimensions();
+   const popularCardWidth = Math.min(screenWidth, 1200);
 
   const isMobile = screenWidth < 600;
   const isTablet = screenWidth >= 600 && screenWidth < 1024;
@@ -104,11 +105,12 @@ useFocusEffect(
 const [wishlist, setWishlist] = useState<string[]>([]);
 const [isStorageReady, setIsStorageReady] = useState(false);
 const [products, setProducts] = useState<Product[]>([]);
-const popularProducts = products.slice(0, 5);
+const popularProducts = products.slice(0,2);
 
 const popularSliderRef = useRef<FlatList<Product>>(null);
 
 const [popularIndex, setPopularIndex] = useState(0);
+const popularIndexRef = useRef(0);
 
 const [popularSliderWidth, setPopularSliderWidth] = useState(0);
 useEffect(() => {
@@ -117,20 +119,24 @@ useEffect(() => {
   }
 
   const timer = setInterval(() => {
-    setPopularIndex((current) => {
-      const next = (current + 1) % popularProducts.length;
+    const next =
+      (popularIndexRef.current + 1) % popularProducts.length;
 
-      popularSliderRef.current?.scrollToIndex({
-        index: next,
-        animated: true,
-      });
+    popularIndexRef.current = next;
+    setPopularIndex(next);
 
-      return next;
+    popularSliderRef.current?.scrollToOffset({
+      offset: next * popularCardWidth,
+      animated: true,
     });
   }, 3000);
 
   return () => clearInterval(timer);
-}, [popularProducts.length, popularSliderWidth]);
+}, [
+  popularProducts.length,
+  popularSliderWidth,
+  popularCardWidth,
+]);
 
 useEffect(() => {
   let active = true;
@@ -467,7 +473,21 @@ function renderProduct(product: Product) {
   ]}
 >
       <Pressable onPress={() => openProduct(product)}>
-        <View style={styles.productImage}>
+        <View
+  style={[
+    styles.productImage,
+    {
+      height:
+        screenWidth < 380
+          ? 90
+          : screenWidth < 768
+          ? 110
+          : screenWidth < 1200
+          ? 140
+          : 160,
+    },
+  ]}
+>
   {product.image ? (
     <Image
       source={{ uri: product.image }}
@@ -482,13 +502,54 @@ function renderProduct(product: Product) {
 </View>
 
         <View style={styles.productInfo}>
-          <Text style={styles.productName}>{product.name}</Text>
-          <Text style={styles.productBn}>{product.bn}</Text>
+  <Text
+    style={[
+      styles.productName,
+      {
+        fontSize:
+          screenWidth < 380
+            ? 11
+            : screenWidth >= 768
+            ? 14
+            : 12,
+      },
+    ]}
+  >
+    {product.name}
+  </Text>
 
-          <Text style={styles.productPrice}>
-            ৳ {product.price}
-          </Text>
-        </View>
+  <Text
+    style={[
+      styles.productBn,
+      {
+        fontSize:
+          screenWidth < 380
+            ? 9
+            : screenWidth >= 768
+            ? 12
+            : 10,
+      },
+    ]}
+  >
+    {product.bn}
+  </Text>
+
+  <Text
+    style={[
+      styles.productPrice,
+      {
+        fontSize:
+          screenWidth < 380
+            ? 13
+            : screenWidth >= 768
+            ? 17
+            : 15,
+      },
+    ]}
+  >
+    ৳ {product.price}
+  </Text>
+</View>
       </Pressable>
 
       <Pressable
@@ -500,12 +561,27 @@ function renderProduct(product: Product) {
         </Text>
       </Pressable>
 
-     <View style={styles.productActions}>
+    <View
+  style={[
+    styles.productActions,
+    {
+      paddingHorizontal: screenWidth < 380 ? 6 : 9,
+      gap: screenWidth < 380 ? 5 : 7,
+    },
+  ]}
+>
   <Pressable
     onPress={() => addToCart(product.id)}
     style={styles.addButton}
   >
-    <Text style={styles.addButtonText}>
+    <Text
+  style={[
+    styles.addButtonText,
+    {
+      fontSize: screenWidth < 380 ? 9 : screenWidth >= 768 ? 13 : 11,
+    },
+  ]}
+>
       {quantity > 0
         ? `+ Add More (${quantity})`
         : "+ Add Cart"}
@@ -516,7 +592,14 @@ function renderProduct(product: Product) {
     onPress={() => orderNow(product)}
     style={styles.orderNowButton}
   >
-    <Text style={styles.orderNowButtonText}>
+    <Text
+  style={[
+    styles.orderNowButtonText,
+    {
+      fontSize: screenWidth < 380 ? 9 : screenWidth >= 768 ? 13 : 11,
+    },
+  ]}
+>
       Order Now
     </Text>
   </Pressable>
@@ -566,9 +649,20 @@ function renderAllProducts() {
 
       {renderProductStatus() ?? (
         <>
-          <View style={styles.productGrid}>
-            {visibleProducts.map(renderProduct)}
-          </View>
+          <View
+  style={[
+    styles.productGrid,
+    {
+      width: "100%",
+      maxWidth: screenWidth >= 1200 ? 1200 : screenWidth >= 768 ? 1100 : "100%",
+      alignSelf: "center",
+      paddingHorizontal: screenWidth >= 768 ? 16 : 10,
+      justifyContent: "space-between",
+    },
+  ]}
+>
+  {visibleProducts.map(renderProduct)}
+</View>
 
           {visibleProducts.length === 0 && (
             <Text style={styles.emptyText}>
@@ -599,12 +693,11 @@ function renderHome() {
               {renderProductStatus() ?? (
         <View
           style={styles.popularSliderContainer}
-          onLayout={(event) =>
-            setPopularSliderWidth(event.nativeEvent.layout.width)
-          }
+         onLayout={() => setPopularSliderWidth(popularCardWidth)}
         >
     <FlatList
       ref={popularSliderRef}
+  style={{ width: popularCardWidth, alignSelf: "center" }}
       data={popularProducts}
       horizontal
       pagingEnabled
@@ -622,7 +715,8 @@ function renderHome() {
           event.nativeEvent.contentOffset.x / popularSliderWidth
         );
 
-        setPopularIndex(index);
+       popularIndexRef.current = index;
+setPopularIndex(index);
       }}
       onScrollToIndexFailed={(info) => {
         popularSliderRef.current?.scrollToOffset({
@@ -632,10 +726,33 @@ function renderHome() {
       }}
       renderItem={({ item }) => (
         <Pressable
-          style={[
-            styles.popularSlideCard,
-            { width: popularSliderWidth },
-          ]}
+         style={[
+  styles.popularSlideCard,
+    {
+    width: popularCardWidth,
+
+    // maxWidth:
+    //   screenWidth >= 1200
+    //     ? 420
+    //     : undefined,
+
+    minHeight:
+      screenWidth < 380
+        ? 165
+        : screenWidth < 768
+        ? 180
+        : 210,
+
+    padding:
+      screenWidth < 380
+        ? 12
+        : screenWidth < 768
+        ? 15
+        : 22,
+
+    alignSelf: "center",
+  },
+]}
           onPress={() => openProduct(item)}
         >
           <View style={styles.popularSlideInfo}>
@@ -660,7 +777,24 @@ function renderHome() {
             </Text>
           </View>
 
-          <View style={styles.popularSlideImageBox}>
+          <View
+  style={[
+    styles.popularSlideImageBox,
+    {
+      height:
+        screenWidth < 380
+          ? 110
+          : screenWidth < 768
+          ? 130
+          : 160,
+
+      width:
+        screenWidth < 380
+          ? "34%"
+          : "38%",
+    },
+  ]}
+>
             {item.image ? (
               <Image
                 source={{ uri: item.image }}
@@ -746,7 +880,15 @@ function renderHome() {
           </Pressable>
         </View> */}
 
-        <View style={styles.categoryGrid}>
+        <View
+  style={[
+    styles.categoryGrid,
+    {
+      justifyContent: "flex-start",
+      paddingHorizontal: screenWidth >= 768 ? 16 : 9,
+    },
+  ]}
+>
           {categories.map((item) => (
             <Pressable
               key={item.name}
@@ -763,11 +905,78 @@ function renderHome() {
   },
 ]}
             >
-              <View style={styles.categoryIcon}>
-                <Text style={{ fontSize: 28 }}>{item.icon}</Text>
-              </View>
-              <Text style={styles.categoryName}>{item.name}</Text>
-              <Text style={styles.categoryBn}>{item.bn}</Text>
+              <View
+  style={[
+    styles.categoryIcon,
+    {
+      width:
+        screenWidth < 380
+          ? 48
+          : screenWidth < 768
+          ? 58
+          : screenWidth < 1200
+          ? 64
+          : 70,
+
+      height:
+        screenWidth < 380
+          ? 48
+          : screenWidth < 768
+          ? 58
+          : screenWidth < 1200
+          ? 64
+          : 70,
+
+      borderRadius: screenWidth < 380 ? 14 : 17,
+    },
+  ]}
+>
+  <Text
+    style={{
+      fontSize:
+        screenWidth < 380
+          ? 23
+          : screenWidth < 768
+          ? 28
+          : 32,
+    }}
+  >
+    {item.icon}
+  </Text>
+</View>
+            <Text
+  style={[
+    styles.categoryName,
+    {
+      fontSize:
+        screenWidth < 380
+          ? 9
+          : screenWidth < 768
+          ? 10
+          : 12,
+      textAlign: "center",
+    },
+  ]}
+>
+  {item.name}
+</Text>
+
+<Text
+  style={[
+    styles.categoryBn,
+    {
+      fontSize:
+        screenWidth < 380
+          ? 8
+          : screenWidth < 768
+          ? 10
+          : 11,
+      textAlign: "center",
+    },
+  ]}
+>
+  {item.bn}
+</Text>
             </Pressable>
           ))}
         </View>
@@ -2078,11 +2287,14 @@ logoutConfirmText: {
     fontSize: 14,
     fontWeight: "800",
   },
-  popularSliderContainer: {
-    marginHorizontal: 12,
-    marginTop: 12,
-    marginBottom: 18,
-  },
+popularSliderContainer: {
+  width: "100%",
+  maxWidth: 1200,
+  alignSelf: "center",
+  marginTop: 12,
+  marginBottom: 18,
+  paddingHorizontal: 0,
+},
 
   popularSlideCard: {
     minHeight: 190,
@@ -2096,36 +2308,42 @@ logoutConfirmText: {
   },
 
   popularSlideInfo: {
-    flex: 1,
-    paddingRight: 8,
-  },
+  flex: 1,
+  minWidth: 0,
+  paddingRight: 8,
+  justifyContent: "center",
+},
 
-  popularSlideLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#087F5B",
-    marginBottom: 10,
-  },
+popularSlideLabel: {
+  fontSize: 11,
+  fontWeight: "800",
+  color: "#087F5B",
+  marginBottom: 8,
+  flexShrink: 1,
+},
 
-  popularSlideName: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: "#123B2D",
-    marginBottom: 4,
-  },
+popularSlideName: {
+  fontSize: 19,
+  fontWeight: "800",
+  color: "#123B2D",
+  marginBottom: 4,
+  flexShrink: 1,
+},
 
-  popularSlideBn: {
-    fontSize: 13,
-    color: "#527568",
-    marginBottom: 10,
-  },
+popularSlideBn: {
+  fontSize: 13,
+  color: "#527568",
+  marginBottom: 8,
+  flexShrink: 1,
+},
 
-  popularSlidePrice: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#087F5B",
-    marginBottom: 12,
-  },
+popularSlidePrice: {
+  fontSize: 20,
+  fontWeight: "900",
+  color: "#087F5B",
+  marginBottom: 10,
+  flexShrink: 1,
+},
 
   popularSlideButton: {
     fontSize: 12,
@@ -2139,17 +2357,19 @@ logoutConfirmText: {
     overflow: "hidden",
   },
 
-  popularSlideImageBox: {
-    width: 115,
-    height: 135,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+popularSlideImageBox: {
+  width: "38%",
+  maxWidth: 180,
+  minWidth: 100,
+  height: 150,
+  alignItems: "center",
+  justifyContent: "center",
+},
 
-  popularSlideImage: {
-    width: "100%",
-    height: "100%",
-  },
+popularSlideImage: {
+  width: "100%",
+  height: "100%",
+},
 
   popularSlideEmoji: {
     fontSize: 65,
