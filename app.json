@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "inderjani-online-bazar-app",
+    "name": "Inderjani Online Bazar",
     "slug": "inderjani-online-bazar-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,8 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.inderjani.onlinebazar",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -39,6 +41,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a37257bb-8929-4c50-a1e5-5c2f821ae1fe"
+      }
     }
   }
 }

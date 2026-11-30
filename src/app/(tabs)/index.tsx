@@ -17,6 +17,7 @@ import {
   StatusBar,
   ActivityIndicator,
   Modal,
+   Platform,
   useWindowDimensions,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -105,7 +106,7 @@ useFocusEffect(
 const [wishlist, setWishlist] = useState<string[]>([]);
 const [isStorageReady, setIsStorageReady] = useState(false);
 const [products, setProducts] = useState<Product[]>([]);
-const popularProducts = products.slice(0,2);
+const popularProducts = products.slice(0, 5);
 
 const popularSliderRef = useRef<FlatList<Product>>(null);
 
@@ -1404,6 +1405,179 @@ function renderAccount() {
 }
 
 
+const renderFooter = () => {
+  const footerLinks = [
+    { label: "Home", tab: "Home" as const },
+    { label: "All Products", tab: "All Products" as const },
+    { label: "Categories", tab: "Categories" as const },
+    { label: "Wishlist", tab: "Wishlist" as const },
+  ];
+
+  const accountLinks = [
+    { label: "My Account", tab: "Account" as const },
+    { label: "My Cart", tab: "Cart" as const },
+  ];
+
+const openFooterTab = (
+  tab: "Home" | "All Products" | "Categories" | "Wishlist" | "Cart" | "Account"
+) => {
+  setActiveTab(tab);
+};
+
+    // Return to the top when navigating from footer
+    // Existing ScrollView content remains unchanged.
+  
+
+  const FooterLink = ({
+    label,
+    tab,
+  }: {
+    label: string;
+    tab: "Home" | "All Products" | "Categories" | "Wishlist" | "Cart" | "Account";
+  }) => (
+    <Pressable
+      onPress={() => openFooterTab(tab)}
+      style={styles.footerLinkButton}
+    >
+      <Text style={styles.footerLink}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View style={styles.footer}>
+      <View style={styles.footerInner}>
+        <View
+          style={[
+            styles.footerColumns,
+            {
+              flexDirection: screenWidth < 768 ? "column" : "row",
+            },
+          ]}
+        >
+          {/* Brand */}
+          <View style={styles.footerBrandColumn}>
+            
+<Image
+    source={require("../../../assets/images/inderjani-logo.png")}
+    style={[
+      styles.brandLogo,
+      {
+        width: isMobile
+          ? 190
+          : isTablet
+          ? 220
+          : isLaptop
+          ? 240
+          : 250,
+        height: isMobile
+          ? 105
+          : isTablet
+          ? 115
+          : 125,
+      },
+    ]}
+    resizeMode="contain"
+    accessibilityLabel="Inderjani Online Bazar"
+  />
+  {/* <Text style={styles.footerBrandTitle}>
+              <Text style={styles.footerBrandAccent}>Inderjani</Text>
+              {" "}Online Bazar
+            </Text> */}
+      
+
+            <Text style={styles.footerDescription}>
+              আপনার নিত্যপ্রয়োজনীয় সবকিছু এক জায়গায়।
+              {"\n"}
+              Everyday essentials, all in one place.
+            </Text>
+
+            <Text style={styles.footerTagline}>
+              Grow better. Shop smarter.
+            </Text>
+          </View>
+
+          {/* Quick Links */}
+          <View style={styles.footerColumn}>
+            <Text style={styles.footerHeading}>Quick Links</Text>
+
+            {footerLinks.map((item) => (
+              <FooterLink
+                key={item.tab}
+                label={item.label}
+                tab={item.tab}
+              />
+            ))}
+          </View>
+
+          {/* Customer Support */}
+          <View style={styles.footerColumn}>
+            <Text style={styles.footerHeading}>Customer Support</Text>
+
+            {accountLinks.map((item) => (
+              <FooterLink
+                key={item.tab}
+                label={item.label}
+                tab={item.tab}
+              />
+            ))}
+
+            <Pressable
+              style={styles.footerLinkButton}
+              onPress={() =>
+                showAccountModal(
+                  "Help & Support",
+                  "Customer support information will be available soon."
+                )
+              }
+            >
+              <Text style={styles.footerLink}>Help & Support</Text>
+            </Pressable>
+          </View>
+
+          {/* Contact */}
+          <View style={styles.footerColumn}>
+            <Text style={styles.footerHeading}>Get in Touch</Text>
+
+            <Text style={styles.footerContactText}>
+              Online Shopping
+            </Text>
+
+            <Text style={styles.footerContactText}>
+              Bangladesh
+            </Text>
+
+            <Text style={styles.footerContactNote}>
+              We are here to make your everyday shopping easier.
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.footerDivider} />
+
+        <View
+          style={[
+            styles.footerBottom,
+            {
+              flexDirection: screenWidth < 600 ? "column" : "row",
+            },
+          ]}
+        >
+          <Text style={styles.footerCopyright}>
+            © {new Date().getFullYear()} Inderjani Online Bazar.
+            {" "}All rights reserved.
+          </Text>
+
+          <Text style={styles.footerCopyright}>
+            ইন্দারজানী অনলাইন বাজার
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+};
+
+
+
   if (!isStorageReady) {
     return (
     <View
@@ -1623,6 +1797,7 @@ function renderAccount() {
         {activeTab === "Wishlist" && renderWishlist()}
         {activeTab === "Cart" && renderCart()}
         {activeTab === "Account" && renderAccount()}
+        {Platform.OS === "web" && renderFooter()}
       </ScrollView>
 
      
@@ -1804,7 +1979,7 @@ header: {
   paddingTop: 25,
   paddingBottom: 0,
   height: 140,
-  alignItems: "center",
+ alignItems: "flex-start",
   justifyContent: "center",
 },
 
@@ -2394,4 +2569,117 @@ popularSlideImage: {
     width: 22,
     backgroundColor: "#087F5B",
   },
+
+  // Premium Responsive Footer
+  footer: {
+    width: "100%",
+    backgroundColor: "#013827",
+    marginTop: 35,
+    paddingVertical: 42,
+    paddingHorizontal: 20,
+  },
+
+  footerInner: {
+    width: "100%",
+    maxWidth: 1200,
+    alignSelf: "center",
+  },
+
+  footerColumns: {
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 30,
+  },
+
+  footerBrandColumn: {
+    flex: 1.5,
+    minWidth: 220,
+  },
+
+  footerColumn: {
+    flex: 1,
+    minWidth: 150,
+  },
+
+  footerBrandTitle: {
+    color: "#FFFFFF",
+    fontSize: 23,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+
+  footerBrandAccent: {
+    color: "#A7F3D0",
+  },
+
+  footerBangla: {
+    color: "#D1FAE5",
+    fontSize: 15,
+    fontWeight: "600",
+    marginTop: 8,
+  },
+
+  footerDescription: {
+    color: "#D1D5DB",
+    fontSize: 13,
+    lineHeight: 22,
+    marginTop: 16,
+  },
+
+  footerTagline: {
+    color: "#A7F3D0",
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 14,
+  },
+
+  footerHeading: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 16,
+  },
+
+  footerLinkButton: {
+    alignSelf: "flex-start",
+    paddingVertical: 6,
+  },
+
+  footerLink: {
+    color: "#D1D5DB",
+    fontSize: 13,
+  },
+
+  footerContactText: {
+    color: "#D1D5DB",
+    fontSize: 13,
+    marginBottom: 10,
+  },
+
+  footerContactNote: {
+    color: "#9CA3AF",
+    fontSize: 12,
+    lineHeight: 20,
+    marginTop: 5,
+  },
+
+  footerDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    marginTop: 35,
+    marginBottom: 20,
+  },
+
+  footerBottom: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+
+  footerCopyright: {
+    color: "#9CA3AF",
+    fontSize: 11,
+    textAlign: "center",
+  },
+
 });
