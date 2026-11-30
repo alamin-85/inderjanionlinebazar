@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Modal,
    Platform,
+   Linking,
   useWindowDimensions,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -1549,6 +1550,61 @@ const openFooterTab = (
             <Text style={styles.footerContactNote}>
               We are here to make your everyday shopping easier.
             </Text>
+
+<Text style={styles.footerHeading}>
+  Follow Us
+</Text>
+
+<Pressable
+  style={styles.footerLinkButton}
+  onPress={() =>
+    Linking.openURL(
+      "https://www.facebook.com/InderjaniOnlineBazar/"
+    )
+  }
+>
+  <Text style={styles.footerLink}>
+    Facebook
+  </Text>
+</Pressable>
+
+<Pressable
+  style={styles.footerLinkButton}
+  onPress={() =>
+    Linking.openURL(
+      "https://www.tiktok.com/@inderjanionlinebazar"
+    )
+  }
+>
+  <Text style={styles.footerLink}>
+    TikTok
+  </Text>
+</Pressable>
+
+<Pressable
+  style={styles.footerLinkButton}
+  onPress={() =>
+    Linking.openURL(
+      "https://inderjanionlinebazar.vercel.app"
+    )
+  }
+>
+  <Text style={styles.footerLink}>
+    Visit Website
+  </Text>
+</Pressable>
+
+<Pressable
+  style={styles.footerLinkButton}
+  onPress={() =>
+    Linking.openURL("tel:01754872785")
+  }
+>
+  <Text style={styles.footerLink}>
+    Call: 01754-872785
+  </Text>
+</Pressable>
+
           </View>
         </View>
 
@@ -1673,82 +1729,6 @@ const openFooterTab = (
   </Pressable>
 </View>
 
-
-      {/* <View style={styles.topNavigation}>
-  <Pressable
-    onPress={() => {
-      setActiveTab("Home");
-      setActiveCategory("All");
-      setSearch("");
-    }}
-    style={[
-      styles.topNavItem,
-      activeTab === "Home" && styles.topNavActive,
-    ]}
-  >
-    <Text
-      style={[
-        styles.topNavText,
-        activeTab === "Home" && styles.topNavActiveText,
-      ]}
-    >
-      🏠 Home
-    </Text>
-  </Pressable>
-
-  <Pressable
-    onPress={() => {
-      setActiveTab("All Products");
-      setActiveCategory("All");
-      setSearch("");
-    }}
-    style={[
-      styles.topNavItem,
-      activeTab === "All Products" && styles.topNavActive,
-    ]}
-  >
-    <Text
-      style={[
-        styles.topNavText,
-        activeTab === "All Products" && styles.topNavActiveText,
-      ]}
-    >
-      🛍️ All Products
-    </Text>
-  </Pressable>
-
-  
-{isPending ? (
-  <View style={styles.topNavItem}>
-    <ActivityIndicator size="small" color="#087F5B" />
-  </View>
-) : isLoggedIn ? (
-  <Pressable
-    style={[
-      styles.topNavItem,
-      { backgroundColor: "#FEE2E2" },
-    ]}
-    onPress={() => setLogoutModalVisible(true)}
-  >
-    <Text style={[styles.topNavText, { color: "#DC2626" }]}>
-      🚪 Logout
-    </Text>
-  </Pressable>
-) : (
-  <Pressable
-    style={[
-      styles.topNavItem,
-      { backgroundColor: "#DCFCE7" },
-    ]}
-    onPress={() => router.push("/(auth)/login" as any)}
-  >
-    <Text style={[styles.topNavText, { color: "#087F5B" }]}>
-      🔐 Login
-    </Text>
-  </Pressable>
-)}
-
-</View> */}
 
       <ScrollView
         style={styles.content}
@@ -1975,17 +1955,17 @@ const styles = StyleSheet.create({
 
 header: {
   backgroundColor: "#013827",
-  paddingHorizontal: 10,
-  paddingTop: 25,
+  paddingHorizontal: 8,
+  paddingTop: 20,
   paddingBottom: 0,
-  height: 140,
+  height: 100,
  alignItems: "flex-start",
   justifyContent: "center",
 },
 
 brandLogo: {
-  width: 250,
-  height: 150,
+  width: 100,
+  height: 50,
  
 },
 
@@ -2681,5 +2661,27 @@ popularSlideImage: {
     fontSize: 11,
     textAlign: "center",
   },
+
+footerSocialHeading: {
+  fontSize: 15,
+  fontWeight: "700",
+  color: "#FFFFFF",
+  marginTop: 18,
+  marginBottom: 8,
+},
+
+footerSocialLink: {
+  fontSize: 14,
+  color: "#D1FAE5",
+  paddingVertical: 7,
+  fontWeight: "500",
+},
+
+footerPhoneLink: {
+  fontSize: 14,
+  color: "#FFFFFF",
+  paddingVertical: 8,
+  fontWeight: "700",
+},
 
 });
