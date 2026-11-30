@@ -17,6 +17,7 @@ import {
   StatusBar,
   ActivityIndicator,
   Modal,
+  useWindowDimensions,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -51,6 +52,12 @@ const CART_STORAGE_KEY = "@inderjani_cart";
 const WISHLIST_STORAGE_KEY = "@inderjani_wishlist";
 
 export default function HomeScreen() {
+   const { width: screenWidth } = useWindowDimensions();
+
+  const isMobile = screenWidth < 600;
+  const isTablet = screenWidth >= 600 && screenWidth < 1024;
+  const isLaptop = screenWidth >= 1024 && screenWidth < 1440;
+  const isDesktop = screenWidth >= 1440;
   const router = useRouter();
   const { data: session } = useSession();
 
@@ -445,7 +452,20 @@ function renderProduct(product: Product) {
   const isFavorite = wishlist.includes(product.id);
 
   return (
-    <View key={product.id} style={styles.productCard}>
+    <View
+  key={product.id}
+  style={[
+    styles.productCard,
+    {
+      width:
+        screenWidth >= 1200
+          ? "23.5%"
+          : screenWidth >= 768
+          ? "31.5%"
+          : "48%",
+    },
+  ]}
+>
       <Pressable onPress={() => openProduct(product)}>
         <View style={styles.productImage}>
   {product.image ? (
@@ -518,7 +538,16 @@ function renderAllProducts() {
         </Text>
       </View>
 
-      <View style={styles.searchBox}>
+     <View
+  style={[
+    styles.searchBox,
+    {
+      width: "100%",
+      maxWidth: screenWidth >= 768 ? 700 : undefined,
+      alignSelf: "center",
+    },
+  ]}
+>
         <Text style={styles.searchIcon}>🔍</Text>
         <TextInput
           value={search}
@@ -552,17 +581,28 @@ function renderAllProducts() {
   );
 }
 
-  function renderHome() {
-    return (
-      <>
-      
-      {renderProductStatus() ?? (
-  <View
-    style={styles.popularSliderContainer}
-    onLayout={(event) =>
-      setPopularSliderWidth(event.nativeEvent.layout.width)
-    }
-  >
+function renderHome() {
+  return (
+    <>
+      <View
+        style={{
+          width: "100%",
+          maxWidth:
+            screenWidth >= 1200
+              ? 1200
+              : screenWidth >= 768
+              ? 1100
+              : "100%",
+          alignSelf: "center",
+        }}
+      >
+              {renderProductStatus() ?? (
+        <View
+          style={styles.popularSliderContainer}
+          onLayout={(event) =>
+            setPopularSliderWidth(event.nativeEvent.layout.width)
+          }
+        >
     <FlatList
       ref={popularSliderRef}
       data={popularProducts}
@@ -659,7 +699,16 @@ function renderAllProducts() {
           <Text style={styles.changeText}>Change</Text>
         </View> */}
 
-        <View style={styles.searchBox}>
+        <View
+  style={[
+    styles.searchBox,
+    {
+      width: "100%",
+      maxWidth: screenWidth >= 768 ? 700 : undefined,
+      alignSelf: "center",
+    },
+  ]}
+>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             value={search}
@@ -702,7 +751,17 @@ function renderAllProducts() {
             <Pressable
               key={item.name}
               onPress={() => openCategory(item.name)}
-              style={styles.categoryItem}
+              style={[
+  styles.categoryItem,
+  {
+    width:
+      screenWidth >= 1200
+        ? "12.5%"
+        : screenWidth >= 768
+        ? "16.66%"
+        : "25%",
+  },
+]}
             >
               <View style={styles.categoryIcon}>
                 <Text style={{ fontSize: 28 }}>{item.icon}</Text>
@@ -733,7 +792,8 @@ function renderAllProducts() {
   <View style={styles.productGrid}>
     {products.slice(0, 4).map(renderProduct)}
   </View>
-)}
+      )}
+      </View>
       </>
     );
   }
@@ -749,7 +809,17 @@ function renderAllProducts() {
         <View style={styles.categoryGrid}>
           <Pressable
             onPress={() => setActiveCategory("All")}
-            style={styles.categoryItem}
+            style={[
+  styles.categoryItem,
+  {
+    width:
+      screenWidth >= 1200
+        ? "12.5%"
+        : screenWidth >= 768
+        ? "16.66%"
+        : "25%",
+  },
+]}
           >
             <View style={styles.categoryIcon}>
               <Text style={{ fontSize: 28 }}>🛍️</Text>
@@ -1155,16 +1225,59 @@ function renderAccount() {
 <StatusBar barStyle="light-content" />
 
       
-<View style={styles.header}>
+<View
+  style={[
+    styles.header,
+    {
+      height: isMobile
+        ? 112
+        : isTablet
+        ? 124
+        : isLaptop
+        ? 132
+        : 140,
+      paddingTop: 0,
+      paddingHorizontal: isMobile ? 10 : 24,
+    },
+  ]}
+>
   <Image
     source={require("../../../assets/images/inderjani-logo.png")}
-    style={styles.brandLogo}
+    style={[
+      styles.brandLogo,
+      {
+        width: isMobile
+          ? 190
+          : isTablet
+          ? 220
+          : isLaptop
+          ? 240
+          : 250,
+        height: isMobile
+          ? 105
+          : isTablet
+          ? 115
+          : 125,
+      },
+    ]}
     resizeMode="contain"
     accessibilityLabel="Inderjani Online Bazar"
   />
 
   <Pressable
-    style={styles.cartHeader}
+    style={[
+      styles.cartHeader,
+      {
+        right: isMobile ? 12 : 24,
+        top: isMobile
+          ? 35
+          : isTablet
+          ? 41
+          : isLaptop
+          ? 45
+          : 49,
+      },
+    ]}
     onPress={() => setActiveTab("Cart")}
   >
     <Text style={styles.headerCartIcon}>🛒</Text>
@@ -1264,7 +1377,16 @@ function renderAccount() {
         {activeTab === "All Products" && renderAllProducts()}
         {activeTab === "Categories" && (
           <>
-            <View style={styles.searchBox}>
+            <View
+  style={[
+    styles.searchBox,
+    {
+      width: "100%",
+      maxWidth: screenWidth >= 768 ? 700 : undefined,
+      alignSelf: "center",
+    },
+  ]}
+>
               <Text style={styles.searchIcon}>🔍</Text>
               <TextInput
                 value={search}
@@ -1520,17 +1642,21 @@ cartHeader: {
   locationName: { fontSize: 13, fontWeight: "700", color: "#1E293B", marginTop: 3 },
   changeText: { color: "#087F5B", fontSize: 12, fontWeight: "800" },
 
-  searchBox: {
-    margin: 16,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-  },
+ searchBox: {
+  width: "auto",
+  marginHorizontal: 16,
+  marginTop: 14,
+  marginBottom: 14,
+  height: 48,
+  borderRadius: 12,
+  backgroundColor: "#FFFFFF",
+  borderWidth: 1,
+  borderColor: "#E2E8F0",
+  flexDirection: "row",
+  alignItems: "center",
+  paddingHorizontal: 12,
+  alignSelf: "stretch",
+},
   searchIcon: { fontSize: 18 },
   searchInput: { flex: 1, paddingHorizontal: 10, color: "#1E293B" },
   clearText: { color: "#64748B", fontSize: 17, padding: 5 },
